@@ -65,9 +65,21 @@ commit. Then run `utils/checkstyle.py HEAD~3..HEAD`, and send:
 git send-email --to=libcamera-devel@lists.libcamera.org HEAD~3..HEAD
 ```
 
-In the cover letter state what was tested (Surface Laptop 2, OV9734, IPU3,
-PipeWire 1.2.7, Chromium 152) and keep the limitations honest (no calibration
-data, no autofocus).
+### Sending
+
+`git send-email` needs the patches as files; the cover letter is in
+`upstream/cover-letter.txt`:
+
+```sh
+mkdir -p /tmp/ipu3 && git format-patch -o /tmp/ipu3 HEAD~3..HEAD
+cp upstream/cover-letter.txt /tmp/ipu3/0000-cover-letter.patch   # replace the generated one
+git send-email --to=libcamera-devel@lists.libcamera.org /tmp/ipu3/
+```
+
+Check `/tmp/ipu3/0000-cover-letter.patch` after copying: `git send-email`
+expects a mail file (the plain text works, an empty line after the subject
+line is not required). The letter states what was tested and keeps the
+limitations honest (no calibration data, no autofocus).
 
 ## linux-surface
 

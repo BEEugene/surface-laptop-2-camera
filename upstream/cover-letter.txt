@@ -1,0 +1,55 @@
+Subject: [PATCH 0/3] IPU3: output height limit, calculateBDSHeight underflow, OV9734 sensor helper
+
+Hello,
+
+This series makes the front camera of the Microsoft Surface Laptop 2
+(OmniVision OV9734 on IPU3) usable through libcamera 0.4.0 with PipeWire
+and Chromium. The first two patches are not specific to that laptop.
+
+1. ipu3: allow output heights up to the sensor frame
+
+   validate() caps the YUV output height at alignDown(frame - 1, 32).
+   For a 1296x734 sensor that is 704, so a request for 1280x720 is
+   silently adjusted to 1280x704. Chromium checks every buffer against
+   the size it negotiated and its video capture service aborts on a
+   mismatch, which users see as "Lost connection to the camera" on
+   webcam test sites. With the patch 1280x720 and every 4-aligned
+   height up to 1280x728 are delivered as requested.
+
+   Widths keep the 64-pixel alignment on purpose: the ImgU pads the
+   line stride of other widths to 64 pixels, which the stream
+   configuration cannot express.
+
+2. ipu3: fix calculateBDSHeight for small 4:3 outputs
+
+   For 640x480 (what browsers ask for by default) minIFHeight
+   underflows, and std::clamp() aborts when assertions are enabled in
+   the C++ library. That takes the host process down, which for a
+   libcamera user means PipeWire and the sound server. Seen with GCC
+   13's libstdc++ (_GLIBCXX_ASSERTIONS).
+
+3. libipa: add the OV9734 sensor helper and properties
+
+   The OV9734 has a linear analogue gain of 16 * gain. Without a helper
+   the IPU3 IPA cannot run for this sensor. The properties entry is
+   minimal: unit cell size only, as the Linux driver exposes neither
+   sensor delays nor test patterns.
+
+Testing: Surface Laptop 2, kernel 6.17.13 with the linux-surface camera
+patch set, PipeWire 1.2.7, Chromium 152. With the series applied on
+v0.4.0: cam, GStreamer and Chromium deliver 1280x720 at about 28 fps
+and 640x480 at 30 fps; sizes from 160x120 to 1280x720 were swept with
+cam without aborts. Patches 1 and 2 apply unchanged to master; patch 3
+was ported to master and compiles, but master itself was not run on the
+camera.
+
+Not in this series, for transparency: this sensor has no autofocus (no
+actuator in the module), there is no tuning data for it, and the
+uncalibrated IPU3 pipeline shows about 2x vignetting in the corners.
+
+The camera also needs a one-line ipu-bridge entry (OVTI9734) and a
+change to the ov9734 Linux driver (the clock and reset of this module
+are provided by int3472 and the driver does not enable them); those go
+to the kernel and linux-surface separately.
+
+Regards,
