@@ -1,0 +1,6 @@
+#!/bin/sh
+# Helper for building objtool out of a kernel-devel tree: the tree has no
+# repository metadata, so its sync-check.sh (which compares header copies with
+# their originals) always fails there. Skip that single script, run the rest.
+if [ "$1" = "./sync-check.sh" ]; then exit 0; fi
+exec /bin/sh "$@"

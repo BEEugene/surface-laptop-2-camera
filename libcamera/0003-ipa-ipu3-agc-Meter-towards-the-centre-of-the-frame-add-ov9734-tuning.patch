@@ -1,0 +1,166 @@
+From 04d1bfa21ebdb6735ab6cdd9064fc8ff02ea62a6 Mon Sep 17 00:00:00 2001
+From: beeugene <beeugene@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 21:36:41 +0300
+Subject: [PATCH 3/5] ipa: ipu3: agc: Meter towards the centre of the frame,
+ add ov9734 tuning
+
+A webcam user sits in the centre of the frame while a bright ceiling or
+window behind them pulls the average down. Weight every statistics cell
+by a smooth dome (1 + centreWeight in the centre, 1 at the corners);
+centreWeight is read from the tuning file and defaults to 4 (0 keeps the
+plain average).
+
+Ship an ov9734.yaml tuning file for the Surface Laptop 1/2 front camera
+that sets centreWeight and raises relativeLuminanceTarget from 0.16 to
+0.24: with the standard target the face stays dark in room light;
+0.24 brightens it by about a quarter at moderate noise and clipping.
+---
+ src/ipa/ipu3/algorithms/agc.cpp | 36 ++++++++++++++++++++++++++++-----
+ src/ipa/ipu3/algorithms/agc.h   |  7 +++++++
+ src/ipa/ipu3/data/meson.build   |  1 +
+ src/ipa/ipu3/data/ov9734.yaml   | 24 ++++++++++++++++++++++
+ 4 files changed, 63 insertions(+), 5 deletions(-)
+ create mode 100644 src/ipa/ipu3/data/ov9734.yaml
+
+diff --git a/src/ipa/ipu3/algorithms/agc.cpp b/src/ipa/ipu3/algorithms/agc.cpp
+index a0d3e30..574f349 100644
+--- a/src/ipa/ipu3/algorithms/agc.cpp
++++ b/src/ipa/ipu3/algorithms/agc.cpp
+@@ -80,6 +80,13 @@ int Agc::init(IPAContext &context, const YamlObject &tuningData)
+ 	if (ret)
+ 		return ret;
+ 
++	/*
++	 * How much more the centre of the frame counts than the corners for a
++	 * webcam: the user's face sits in the middle, and a bright window or
++	 * ceiling behind it must not darken it. 0 gives plain averaging.
++	 */
++	centreWeight_ = tuningData["centreWeight"].get<double>(4.0);
++
+ 	context.ctrlMap.merge(controls());
+ 
+ 	return 0;
+@@ -101,6 +108,23 @@ int Agc::configure(IPAContext &context,
+ 	stride_ = configuration.grid.stride;
+ 	bdsGrid_ = configuration.grid.bdsGrid;
+ 
++	/*
++	 * Cell weights follow a smooth dome: 1 + centreWeight_ in the centre,
++	 * 1 at the corners.
++	 */
++	weights_.clear();
++	weightsSum_ = 0;
++	for (unsigned int cellY = 0; cellY < bdsGrid_.height; cellY++) {
++		for (unsigned int cellX = 0; cellX < bdsGrid_.width; cellX++) {
++			double nx = (cellX + 0.5) / bdsGrid_.width * 2 - 1;
++			double ny = (cellY + 0.5) / bdsGrid_.height * 2 - 1;
++			double dome = 1.0 - std::min(1.0, (nx * nx + ny * ny) / 2);
++			uint32_t w = 256 * (1.0 + centreWeight_ * dome * dome);
++			weights_.push_back(w);
++			weightsSum_ += w;
++		}
++	}
++
+ 	minExposureTime_ = configuration.agc.minExposureTime;
+ 	maxExposureTime_ = std::min(configuration.agc.maxExposureTime,
+ 				    kMaxExposureTime);
+@@ -133,6 +157,7 @@ Histogram Agc::parseStatistics(const ipu3_uapi_stats_3a *stats,
+ 	for (unsigned int cellY = 0; cellY < grid.height; cellY++) {
+ 		for (unsigned int cellX = 0; cellX < grid.width; cellX++) {
+ 			uint32_t cellPosition = cellY * stride_ + cellX;
++		unsigned int cellIdx = cellY * grid.width + cellX;
+ 
+ 			const ipu3_uapi_awb_set_item *cell =
+ 				reinterpret_cast<const ipu3_uapi_awb_set_item *>(
+@@ -149,7 +174,7 @@ Histogram Agc::parseStatistics(const ipu3_uapi_stats_3a *stats,
+ 			 * brightness. Even the overexposed pixels are
+ 			 * taken into account.
+ 			 */
+-			hist[(cell->Gr_avg + cell->Gb_avg) / 2]++;
++			hist[(cell->Gr_avg + cell->Gb_avg) / 2] += weights_[cellIdx];
+ 		}
+ 	}
+ 
+@@ -181,14 +206,15 @@ double Agc::estimateLuminance(double gain) const
+ 	RGB<double> sum{ 0.0 };
+ 
+ 	for (unsigned int i = 0; i < rgbTriples_.size(); i++) {
+-		sum.r() += std::min(std::get<0>(rgbTriples_[i]) * gain, 255.0);
+-		sum.g() += std::min(std::get<1>(rgbTriples_[i]) * gain, 255.0);
+-		sum.b() += std::min(std::get<2>(rgbTriples_[i]) * gain, 255.0);
++		double w = weights_[i];
++		sum.r() += std::min(std::get<0>(rgbTriples_[i]) * gain, 255.0) * w;
++		sum.g() += std::min(std::get<1>(rgbTriples_[i]) * gain, 255.0) * w;
++		sum.b() += std::min(std::get<2>(rgbTriples_[i]) * gain, 255.0) * w;
+ 	}
+ 
+ 	RGB<double> gains{{ rGain_, gGain_, bGain_ }};
+ 	double ySum = rec601LuminanceFromRGB(sum * gains);
+-	return ySum / (bdsGrid_.height * bdsGrid_.width) / 255;
++	return ySum / weightsSum_ / 255;
+ }
+ 
+ /**
+diff --git a/src/ipa/ipu3/algorithms/agc.h b/src/ipa/ipu3/algorithms/agc.h
+index 890c271..21dcd52 100644
+--- a/src/ipa/ipu3/algorithms/agc.h
++++ b/src/ipa/ipu3/algorithms/agc.h
+@@ -54,6 +54,13 @@ private:
+ 	double bGain_;
+ 	ipu3_uapi_grid_config bdsGrid_;
+ 	std::vector<std::tuple<uint8_t, uint8_t, uint8_t>> rgbTriples_;
++	/*
++	 * Metering weight of every statistics cell (x256), highest in the centre
++	 * of the frame, and their sum for this grid.
++	 */
++	std::vector<uint32_t> weights_;
++	uint32_t weightsSum_;
++	double centreWeight_;
+ };
+ 
+ } /* namespace ipa::ipu3::algorithms */
+diff --git a/src/ipa/ipu3/data/meson.build b/src/ipa/ipu3/data/meson.build
+index 0f7cd5c..7b05208 100644
+--- a/src/ipa/ipu3/data/meson.build
++++ b/src/ipa/ipu3/data/meson.build
+@@ -2,6 +2,7 @@
+ 
+ conf_files = files([
+     'uncalibrated.yaml',
++    'ov9734.yaml',
+ ])
+ 
+ install_data(conf_files,
+diff --git a/src/ipa/ipu3/data/ov9734.yaml b/src/ipa/ipu3/data/ov9734.yaml
+new file mode 100644
+index 0000000..94309ad
+--- /dev/null
++++ b/src/ipa/ipu3/data/ov9734.yaml
+@@ -0,0 +1,24 @@
++# Tuning of the OmniVision OV9734 front camera of the Microsoft Surface
++# Laptop 1 and 2.
++#
++# This is not a sensor calibration but algorithm parameters only: no
++# calibration data exists for this module. The values were measured on a
++# Surface Laptop 2 (libcamera 0.4.0 with the patches of this series).
++#
++# relativeLuminanceTarget - brightness the auto exposure aims at (linear,
++#   share of white). The default 0.16 leaves the face dark in room light;
++#   0.24 brightens it by about a quarter at moderate noise and clipping.
++# centreWeight - how much more the centre of the frame counts than its
++#   corners when metering (0 is a plain average). The face sits in the
++#   centre, a bright ceiling or window behind it must not darken it.
++# SPDX-License-Identifier: CC0-1.0
++version: 1
++algorithms:
++  - Af:
++  - Agc:
++      relativeLuminanceTarget: 0.24
++      centreWeight: 4
++  - Awb:
++  - BlackLevelCorrection:
++  - ToneMapping:
++...
+-- 
+2.56.0
+

@@ -1,0 +1,55 @@
+From 0536c9887886ecf2f21c401f49638641da8d280e Mon Sep 17 00:00:00 2001
+From: beeugene <beeugene@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 11:41:30 +0300
+Subject: [PATCH] ipa: libipa: Add the OV9734 sensor helper and properties
+
+The OmniVision OV9734 is the front camera of the Microsoft Surface
+Laptop 1 and 2. Its analogue gain is linear with 16 * gain, and the
+sensor has no documented delays or test pattern; add a helper and a
+properties entry so that IPAs can drive it.
+---
+ src/ipa/libipa/camera_sensor_helper.cpp           | 11 +++++++++++
+ src/libcamera/sensor/camera_sensor_properties.cpp |  5 +++++
+ 2 files changed, 16 insertions(+)
+
+diff --git a/src/ipa/libipa/camera_sensor_helper.cpp b/src/ipa/libipa/camera_sensor_helper.cpp
+index c5c8a44..2d05dff 100644
+--- a/src/ipa/libipa/camera_sensor_helper.cpp
++++ b/src/ipa/libipa/camera_sensor_helper.cpp
+@@ -828,6 +828,17 @@ public:
+ };
+ REGISTER_CAMERA_SENSOR_HELPER(CameraSensorHelperOv2740, "ov2740")
+ 
++class CameraSensorHelperOv9734 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperOv9734()
++	{
++		/* V4L2 analogue gain control: code = 16 * gain (16..248) */
++		gain_ = AnalogueGainLinear{ 1, 0, 0, 16 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER(CameraSensorHelperOv9734, "ov9734")
++
+ class CameraSensorHelperOv4689 : public CameraSensorHelper
+ {
+ public:
+diff --git a/src/libcamera/sensor/camera_sensor_properties.cpp b/src/libcamera/sensor/camera_sensor_properties.cpp
+index fbe82d4..1599f01 100644
+--- a/src/libcamera/sensor/camera_sensor_properties.cpp
++++ b/src/libcamera/sensor/camera_sensor_properties.cpp
+@@ -466,6 +466,11 @@ const CameraSensorProperties *CameraSensorProperties::get(const std::string &sen
+ 			},
+ 			.sensorDelays = { },
+ 		} },
++		{ "ov9734", {
++			.unitCellSize = { 3000, 3000 },
++			.testPatternModes = { },
++			.sensorDelays = { },
++		} },
+ 		{ "ov4689", {
+ 			.unitCellSize = { 2000, 2000 },
+ 			.testPatternModes = {
+-- 
+2.56.0
+

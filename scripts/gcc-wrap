@@ -1,0 +1,12 @@
+#!/bin/sh
+# Compiler wrapper for kernel headers built with a newer GCC than the distro one:
+# replaces -fmin-function-alignment=16 (GCC 14+) by the equivalent -falign-functions=16.
+args=""
+skip_next=0
+for a in "$@"; do
+    case "$a" in
+        -fmin-function-alignment=16) args="$args -falign-functions=16" ;;
+        *) args="$args $a" ;;
+    esac
+done
+exec /usr/bin/gcc $args

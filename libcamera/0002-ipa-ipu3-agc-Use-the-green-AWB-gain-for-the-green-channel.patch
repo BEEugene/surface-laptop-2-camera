@@ -1,0 +1,32 @@
+From d793e9dab59037ab9bcbaae88612a9ab25fa83fb Mon Sep 17 00:00:00 2001
+From: beeugene <beeugene@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 21:36:41 +0300
+Subject: [PATCH 2/5] ipa: ipu3: agc: Use the green AWB gain for the green
+ channel
+
+estimateLuminance() multiplies the green sum by gGain_, which was
+assigned the blue AWB gain and vice versa. With the typical blue gain
+of about 3 the measured luminance was roughly twice the real one, and
+the scene stayed underexposed.
+---
+ src/ipa/ipu3/algorithms/agc.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/ipa/ipu3/algorithms/agc.cpp b/src/ipa/ipu3/algorithms/agc.cpp
+index 39d0aeb..a0d3e30 100644
+--- a/src/ipa/ipu3/algorithms/agc.cpp
++++ b/src/ipa/ipu3/algorithms/agc.cpp
+@@ -209,8 +209,8 @@ void Agc::process(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+ {
+ 	Histogram hist = parseStatistics(stats, context.configuration.grid.bdsGrid);
+ 	rGain_ = context.activeState.awb.gains.red;
+-	gGain_ = context.activeState.awb.gains.blue;
+-	bGain_ = context.activeState.awb.gains.green;
++	gGain_ = context.activeState.awb.gains.green;
++	bGain_ = context.activeState.awb.gains.blue;
+ 
+ 	/*
+ 	 * The Agc algorithm needs to know the effective exposure value that was
+-- 
+2.56.0
+

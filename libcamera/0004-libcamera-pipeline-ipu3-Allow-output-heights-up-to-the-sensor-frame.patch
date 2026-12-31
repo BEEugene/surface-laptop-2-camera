@@ -1,0 +1,50 @@
+From 7ea8ddfa5ce12759e35ebecb81e70e64d32f9c4e Mon Sep 17 00:00:00 2001
+From: beeugene <beeugene@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 21:36:41 +0300
+Subject: [PATCH 4/5] libcamera: pipeline: ipu3: Allow output heights up to the
+ sensor frame
+
+validate() limited the YUV output height to a multiple of 32 below
+alignDown(frame - 1, 32). For a 1296x734 sensor that caps the output at
+1280x704, so a request for 1280x720 was silently adjusted. Chromium
+checks every buffer against the negotiated size and its video capture
+service aborts on a mismatch ("Lost connection to the camera").
+
+Limit the height to alignDown(frame - 1, 8) instead: 1280x720 and every
+4-aligned height up to 1280x728 are delivered as requested. Heights
+within 2 lines of the frame are rejected by calculatePipeConfig().
+Widths keep the 64-pixel alignment: the ImgU pads line strides of other
+widths to 64 pixels, which the stream configuration cannot express.
+---
+ src/libcamera/pipeline/ipu3/imgu.h | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/libcamera/pipeline/ipu3/imgu.h b/src/libcamera/pipeline/ipu3/imgu.h
+index fa50831..2429a90 100644
+--- a/src/libcamera/pipeline/ipu3/imgu.h
++++ b/src/libcamera/pipeline/ipu3/imgu.h
+@@ -41,10 +41,20 @@ public:
+ 
+ 	static constexpr Size kOutputMinSize = { 2, 2 };
+ 	static constexpr Size kOutputMaxSize = { 4480, 34004 };
++	/*
++	 * Surface Laptop 2: the OV9734 framesize is 1296x734, i.e. 1280x720 plus
++	 * 16 columns and 14 rows of margins. Applications (Chromium asks for
++	 * 1280x720 by default) crash when the stream size is silently adjusted,
++	 * so allow every 4-aligned height up to 728: heights within 2 lines of
++	 * the CIO2 frame are rejected by calculatePipeConfig, 728 out of 734
++	 * works. The output has to stay smaller than the CIO2 frame, and widths
++	 * keep the 64 alignment: the ImgU pads line strides of other widths to
++	 * 64 pixels, which the stream configuration cannot express.
++	 */
+ 	static constexpr unsigned int kOutputAlignWidth = 64;
+ 	static constexpr unsigned int kOutputAlignHeight = 4;
+ 	static constexpr unsigned int kOutputMarginWidth = 64;
+-	static constexpr unsigned int kOutputMarginHeight = 32;
++	static constexpr unsigned int kOutputMarginHeight = 8;
+ 
+ 	struct PipeConfig {
+ 		float bds_sf;
+-- 
+2.56.0
+
