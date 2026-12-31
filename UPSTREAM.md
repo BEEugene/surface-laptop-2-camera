@@ -76,10 +76,11 @@ cp upstream/cover-letter.txt /tmp/ipu3/0000-cover-letter.patch   # replace the g
 git send-email --to=libcamera-devel@lists.libcamera.org /tmp/ipu3/
 ```
 
-Check `/tmp/ipu3/0000-cover-letter.patch` after copying: `git send-email`
-expects a mail file (the plain text works, an empty line after the subject
-line is not required). The letter states what was tested and keeps the
-limitations honest (no calibration data, no autofocus).
+`git send-email` expects a mail file; `upstream/cover-letter.txt` already has
+that form (a `Subject:` line, an empty line, the text), so it can be copied
+over the generated letter as is. Before sending, add your name after
+"Regards,". The letter states what was tested and keeps the limitations
+honest (no calibration data, no autofocus).
 
 ## linux-surface
 
