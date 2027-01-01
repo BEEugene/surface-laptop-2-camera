@@ -3,8 +3,8 @@ Subject: [PATCH 0/3] IPU3: output height limit, calculateBDSHeight underflow, OV
 Hello,
 
 This series makes the front camera of the Microsoft Surface Laptop 2
-(OmniVision OV9734 on IPU3) usable through libcamera 0.4.0 with PipeWire
-and Chromium. The first two patches are not specific to that laptop.
+(OmniVision OV9734 on IPU3) usable through libcamera with PipeWire and
+Chromium. The first two patches are not specific to that laptop.
 
 1. ipu3: allow output heights up to the sensor frame
 
@@ -36,7 +36,8 @@ and Chromium. The first two patches are not specific to that laptop.
    sensor delays nor test patterns.
 
 Testing: Surface Laptop 2, kernel 6.17.13 with the linux-surface camera
-patch set. This series was run on the camera on top of master: cam
+patch set. This series was run on the camera on top of master (development
+version 0.8.0, commit 9b18b44): cam
 captures 90 frames at each of 1280x720, 640x480, 320x240, 160x120,
 960x540, 1024x600 and 1280x734 without aborts, and 1280x720 is
 delivered as requested. The same two fixes have also been in daily use
