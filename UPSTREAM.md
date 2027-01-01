@@ -52,9 +52,11 @@ git am -s /path/to/this/repo/libcamera/0005-*.patch
 ```
 
 The ported sensor patch (`upstream/0001-ipa-libipa-Add-the-OV9734-sensor-helper-and-properties.patch`,
-against master of 2026-12-18) compiles; it was not run on a camera, as the
-tested distribution ships 0.4.0. Reviewers may ask for an `exposureMargin_`
-value: the Linux driver keeps a margin of 4 lines (`OV9734_EXPOSURE_MAX_MARGIN`).
+against master of 2026-12-18) was run on the camera together with the two
+fixes on master (2027-01-01): cam captures 90 frames at each of seven
+sizes without aborts, and 1280x720 is delivered as requested. Reviewers
+may ask for an `exposureMargin_` value: the Linux driver keeps a margin
+of 4 lines (`OV9734_EXPOSURE_MAX_MARGIN`).
 
 `git am -s` adds your `Signed-off-by`. The patches carry the placeholder
 author `beeugene <beeugene@users.noreply.github.com>`: if that is not your
