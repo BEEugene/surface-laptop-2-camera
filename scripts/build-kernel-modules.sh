@@ -43,6 +43,15 @@ OBJTOOL=$KWORK/tools/objtool/objtool
 if ! runs "$OBJTOOL"; then
     echo ">>> the shipped objtool does not run here, building a local one"
     mkdir -p "$BUILD/objtool"
+    # The headers tree of some distributions lacks two files that objtool's
+    # build needs: tools/build/Build (the object list of the helper tools) and
+    # the script that generates CPU feature names (present since Linux 6.19).
+    [[ -f $KWORK/tools/build/Build ]] || echo 'fixdep-y := fixdep.o' > "$KWORK/tools/build/Build"
+    if [[ ! -f $KWORK/tools/arch/x86/tools/gen-cpu-feature-names-x86.awk ]]; then
+        KVERSRC=$(make -s -C "$KWORK" kernelversion); KVERSRC=${KVERSRC%%-*}
+        curl -fsSL -m 60 -o "$KWORK/tools/arch/x86/tools/gen-cpu-feature-names-x86.awk" \
+            "https://raw.githubusercontent.com/gregkh/linux/v$KVERSRC/tools/arch/x86/tools/gen-cpu-feature-names-x86.awk" || true
+    fi
     make -C "$KWORK/tools/objtool" O="$BUILD/objtool" CONFIG_SHELL="$REPO/scripts/sh-nosync" -j"$JOBS" >/dev/null
     # External modules always call tools/objtool/objtool from the tree: replace it.
     mv -f "$KWORK/tools/objtool/objtool" "$KWORK/tools/objtool/objtool.dist"

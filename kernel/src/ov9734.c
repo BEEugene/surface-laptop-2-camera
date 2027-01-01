@@ -855,9 +855,15 @@ static int ov9734_check_hwcfg(struct device *dev)
 		return -EINVAL;
 	}
 
+	/*
+	 * Surface Laptop 1/2: the endpoint is created by the ipu-bridge when
+	 * ipu3-cio2 probes, which may be after this i2c client is created.
+	 * Defer instead of failing permanently, like the other bridge-backed
+	 * sensors.
+	 */
 	ep = fwnode_graph_get_next_endpoint(fwnode, NULL);
 	if (!ep)
-		return -ENXIO;
+		return -EPROBE_DEFER;
 
 	ret = v4l2_fwnode_endpoint_alloc_parse(ep, &bus_cfg);
 	fwnode_handle_put(ep);

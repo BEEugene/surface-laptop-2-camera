@@ -4,7 +4,8 @@ Makes the built-in front camera (OmniVision OV9734 on Intel IPU3) work on
 Microsoft Surface Laptop 1 and 2 with a [linux-surface] kernel.
 
 Tested on a Surface Laptop 2 with RED OS 8.0.3, `kernel-surface` 6.17.13
-(Fedora 41 build from the linux-surface repository), libcamera 0.4.0,
+and 6.19.8 (Fedora 41 and 42 builds from the linux-surface repository),
+libcamera 0.4.0,
 PipeWire 1.2.7, Chromium 152. The parts that are specific to that
 distribution are marked below.
 

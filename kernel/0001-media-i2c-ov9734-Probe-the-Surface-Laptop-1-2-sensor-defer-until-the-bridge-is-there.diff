@@ -9,7 +9,7 @@
  #include <linux/i2c.h>
  #include <linux/module.h>
  #include <linux/pm_runtime.h>
-@@ -841,7 +843,12 @@
+@@ -841,16 +843,27 @@
  
  	ret = fwnode_property_read_u32(fwnode, "clock-frequency", &mclk);
  	if (ret)
@@ -23,7 +23,23 @@
  
  	if (mclk != OV9734_MCLK) {
  		dev_err(dev, "external clock %d is not supported", mclk);
-@@ -914,6 +921,37 @@
+ 		return -EINVAL;
+ 	}
+ 
++	/*
++	 * Surface Laptop 1/2: the endpoint is created by the ipu-bridge when
++	 * ipu3-cio2 probes, which may be after this i2c client is created.
++	 * Defer instead of failing permanently, like the other bridge-backed
++	 * sensors.
++	 */
+ 	ep = fwnode_graph_get_next_endpoint(fwnode, NULL);
+ 	if (!ep)
+-		return -ENXIO;
++		return -EPROBE_DEFER;
+ 
+ 	ret = v4l2_fwnode_endpoint_alloc_parse(ep, &bus_cfg);
+ 	fwnode_handle_put(ep);
+@@ -914,6 +927,37 @@
  		return -ENOMEM;
  
  	v4l2_i2c_subdev_init(&ov9734->sd, client, &ov9734_subdev_ops);
