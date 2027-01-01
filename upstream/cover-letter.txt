@@ -39,9 +39,9 @@ Testing: Surface Laptop 2, kernel 6.17.13 with the linux-surface camera
 patch set. This series was run on the camera on top of master (development
 version 0.8.0, commit 9b18b44): cam captures 90 frames at each of
 1280x720, 640x480, 320x240, 160x120, 960x540, 1024x600 and 1280x734
-without aborts, and 1280x720 is delivered as requested. The same two fixes have also been in daily use
-on v0.4.0 through PipeWire 1.2.7 and Chromium 152 (1280x720 at about
-28 fps, 640x480 at 30 fps).
+without aborts, and 1280x720 is delivered as requested. The same two
+fixes have also been in daily use on v0.4.0 through PipeWire 1.2.7 and
+Chromium 152 (1280x720 at about 28 fps, 640x480 at 30 fps).
 
 Not in this series, for transparency: this sensor has no autofocus (no
 actuator in the module), there is no tuning data for it, and the
