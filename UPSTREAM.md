@@ -88,7 +88,7 @@ entry is in master since 2026-11-12 (`c410e8f9c784`, by Afonso Figuinha, for
 the Surface Laptop 1) and will be in v7.5; it is not in v7.4. The `ov9734`
 driver still has neither the reset and clock handling nor the probe
 deferral. Two series that add them are waiting on the linux-media list:
-Afonso Figuinha's [4-part series](https://patchwork.linuxtv.org/project/linux-media/list/?q=ov9734&submitter=28972)
+Afonso Figuinha's [4-part series](https://patchwork.linuxtv.org/project/linux-media/list/?q=ov9734)
 and Tin Posavec's v2 of 2026-11-09. Until one of them is merged, a mainline
 kernel needs both changes.
 
