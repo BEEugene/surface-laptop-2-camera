@@ -2,7 +2,7 @@
 
 Read this before sending anything. Sources: libcamera's
 `Documentation/contributing.rst` and `Documentation/coding-style.rst`
-(as of 2026-12-30), and the linux-surface project conventions.
+(as of 2026-12-30); status of the submissions as of 2027-01-01, and the linux-surface project conventions.
 
 ## libcamera
 
@@ -20,81 +20,68 @@ libcamera takes patches the way the Linux kernel does:
   formatting part).
 * Commit messages say *why*. Bugs are tracked at `https://bugs.libcamera.org/`.
 
-### What to send
+### Status
 
-The five patches in `libcamera/` are made against v0.4.0 because that is the
-version the tested distribution ships. For upstream:
+The series of three patches in `upstream/` was sent to the list on
+2027-01-01 (Message-ID `20270101064422.798578-1-hi@beeugene.ru`).
+Two of its patches turned out to be redundant and were withdrawn in a reply:
 
-| patch | applies to master as is | note |
-|---|---|---|
-| 0001 sensor helper and properties | no, context moved | ported version in `upstream/`, see below |
-| 0002 green AWB gain for green | not needed | the IPU3 Agc was rewritten after 0.4.0; the bug is gone in master |
-| 0003 centre-weighted metering + tuning | not needed | same rewrite; keep it for the 0.4.0 build only |
-| 0004 output heights up to the sensor frame | yes | still present in master |
-| 0005 calculateBDSHeight for small 4:3 outputs | yes | still present in master |
+| patch | state on master (9b18b44, 2027-01-01) |
+|---|---|
+| 0001 output heights up to the sensor frame | **still open, sent.** 1280x720 is still adjusted to 1280x704 |
+| 0002 calculateBDSHeight for small 4:3 outputs | withdrawn: fixed by `b7a4bfe13e84` (2026-10-24). Verified on the camera: without this patch, cam captures 90 frames at 640x480, 320x240, 160x120, 1280x720, 960x540 and 1024x600 without aborting, with `_GLIBCXX_ASSERTIONS` on |
+| 0003 OV9734 sensor helper | withdrawn: duplicates Guylian de Jong's helper, [patchwork 28869](https://patchwork.libcamera.org/cover/28869/) (v2 of 2026-11-12, awaiting review), which also carries the measured black level |
+| 0002 green AWB gain for green (v0.4.0 only) | not needed: the IPU3 Agc was rewritten after 0.4.0 |
+| 0003 centre-weighted metering + tuning (v0.4.0 only) | not needed, see "Not ready" |
 
-So three changes are worth sending: 0004, 0005, and the sensor support from
-0001.
+The remaining patch relates to the third patch of that earlier series
+("Bound viewfinder size to the ImgU limits"): that one makes the camera
+advertise 1280x704, this one makes 1280x720 itself work. Which one the
+reviewers prefer is open.
 
-### How to prepare them
+That earlier series was run on the camera here on master 9b18b44 (the
+helper class moved to today's macro order): cam captures 90 frames at 640x480,
+320x240, 1024x600, 1280x704 and 1280x720 without aborts, and a 1280x720
+request is served as 1280x704.
 
-```sh
-git clone https://git.libcamera.org/libcamera/libcamera.git
-cd libcamera
-git config user.name "Your Name"            # must match the Signed-off-by
-git config user.email "you@example.com"
+The v2 series and later work on this sensor are on
+[patchwork](https://patchwork.libcamera.org/project/libcamera/list/?q=OV9734);
+the same author also has a series with lens shading fixes and an OV9734
+tuning file (`.../cover/29021/`), which is the upstream answer to the
+vignetting this README describes.
 
-# 0004 and 0005 apply unchanged
-git am -s /path/to/this/repo/libcamera/0004-*.patch   # then amend, see below
-git am -s /path/to/this/repo/libcamera/0005-*.patch
+### Sending a follow-up
 
-# the sensor helper: apply `upstream/0001-*.patch` (the ported one) with -s
-```
-
-The ported sensor patch (`upstream/0001-ipa-libipa-Add-the-OV9734-sensor-helper-and-properties.patch`,
-against master of 2026-12-18) was run on the camera together with the two
-fixes on master (2027-01-01): cam captures 90 frames at each of seven
-sizes without aborts, and 1280x720 is delivered as requested. Reviewers
-may ask for an `exposureMargin_` value: the Linux driver keeps a margin
-of 4 lines (`OV9734_EXPOSURE_MAX_MARGIN`).
-
-`git am -s` adds your `Signed-off-by`. The patches carry the placeholder
-author `beeugene <beeugene@users.noreply.github.com>`: if that is not your
-identity, reset it with `git commit --amend --reset-author --no-edit` on each
-commit. Then run `utils/checkstyle.py HEAD~3..HEAD`, and send:
+A reply goes into the same thread, so it needs the `In-Reply-To` header of
+the message it answers:
 
 ```sh
-git send-email --to=libcamera-devel@lists.libcamera.org HEAD~3..HEAD
+git send-email --to=libcamera-devel@lists.libcamera.org reply.txt
 ```
 
-### Sending
-
-`git send-email` needs the patches as files; the cover letter is in
-`upstream/cover-letter.txt`:
-
-```sh
-mkdir -p /tmp/ipu3 && git format-patch -o /tmp/ipu3 HEAD~3..HEAD
-cp upstream/cover-letter.txt /tmp/ipu3/0000-cover-letter.patch   # replace the generated one
-git send-email --to=libcamera-devel@lists.libcamera.org /tmp/ipu3/
-```
-
-`git send-email` expects a mail file; `upstream/cover-letter.txt` already has
-that form (a `Subject:` line, an empty line, the text), so it can be copied
-over the generated letter as is. Before sending, add your name after
-"Regards,". The letter states what was tested and keeps the limitations
-honest (no calibration data, no autofocus).
+`reply.txt` starts with the headers (`From:`, `To:`, `Subject:`,
+`In-Reply-To:`, `References:`), an empty line, then the text.
 
 ## linux-surface
 
 linux-surface lives on GitHub (`linux-surface/linux-surface`) and takes
-issues and pull requests. The kernel side is two diffs in `kernel/`:
+issues and pull requests. **The kernel side is already proposed there, do not
+open a duplicate:**
 
-* `0002`, the one-line `OVTI9734` entry for `ipu-bridge`, applies to the
-  `ipu-bridge.c` of the linux-surface camera patch set for 6.17.
-* `0001`, the `ov9734` driver change, applies to mainline 6.17.13. In the
-  long run it belongs in mainline Linux (the sensor does not work there
-  on this laptop either), which again means a mailing list with
-  `Signed-off-by`: the linux-media list.
+* [linux-surface/kernel#186](https://github.com/linux-surface/kernel/pull/186)
+  (2026-11-03): `ipu-bridge` entry and power handling in `ov9734`, with
+  runtime PM.
+* [linux-surface/linux-surface#2401](https://github.com/linux-surface/linux-surface/issues/2401)
+  (2026-11-18): the same as three patches with test results, s2idle included.
+* [linux-surface/linux-surface#2404](https://github.com/linux-surface/linux-surface/pull/2404):
+  `CONFIG_VIDEO_OV9734=m`.
+
+The two diffs in `kernel/` here are an independent, smaller variant for
+mainline 6.17.13. The proposed patches are the better ones: they power the
+sensor down when it is not used, and the driver change belongs in mainline
+Linux (linux-media list with `Signed-off-by`), where the sensor does not
+work on this laptop either. A test report in #2401 or #186 from this machine
+(RED OS 8.0.3, kernel-surface 6.17.13) is welcome; new patches are not.
 
 ## Not ready for upstream
 

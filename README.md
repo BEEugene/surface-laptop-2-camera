@@ -8,9 +8,10 @@ Tested on a Surface Laptop 2 with RED OS 8.0.3, `kernel-surface` 6.17.13
 PipeWire 1.2.7, Chromium 152. The parts that are specific to that
 distribution are marked below.
 
-The three patches that are still relevant for current libcamera (the two
-IPU3 fixes and the sensor helper) were also run on the camera on libcamera
-master 0.8.0 with `cam`, see [UPSTREAM.md](UPSTREAM.md).
+Of the libcamera fixes, the output height limit and the sensor helper were
+also run on the camera on libcamera master 0.8.0 with `cam`. The 640x480
+abort is already fixed on master. The kernel side is already proposed to
+linux-surface ([kernel#186], [#2401]); see [UPSTREAM.md](UPSTREAM.md).
 
 ## What works
 
@@ -153,3 +154,5 @@ scripts/   build and install scripts
   takes patches by mailing list with a `Signed-off-by` trailer).
 
 [linux-surface]: https://github.com/linux-surface/linux-surface
+[kernel#186]: https://github.com/linux-surface/kernel/pull/186
+[#2401]: https://github.com/linux-surface/linux-surface/issues/2401
