@@ -53,7 +53,9 @@ Four pieces, in the order light travels:
    neither, so the sensor never answers on I2C. The patched driver enables the
    clock and releases the reset before identifying the sensor, and defers its
    probe until the bridge has attached its firmware node instead of failing
-   for good (the driver is built into the kernel and probes first).
+   for good. The deferral is needed in two places: without the graph
+   endpoint (seen on 6.19) and without the `clock-frequency` property (seen on
+   6.17, where the driver is built into the kernel and probes first).
 
 3. **libcamera** (`libcamera/*.patch`, five commits against v0.4.0).
    * `ipa: libipa: Add the OV9734 sensor helper and properties`: without it
